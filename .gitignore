@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Data
+DATA/data.txt
+DATA/*.xml
+DATA/*.bz2
+DATA/*.download
+
+# Model checkpoints
+*.pth
+
+# OS junk
+.DS_Store
