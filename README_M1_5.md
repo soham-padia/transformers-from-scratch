@@ -10,17 +10,17 @@ The goal is not state-of-the-art performance, but to **make the limits of fixed-
 
 The Bigram LM models:
 
-[
+$$
 p(x_{t+1} \mid x_t)
-]
+$$
 
 which has **zero memory** beyond one token.
 
 The natural next step is an **n-gram model**:
 
-[
+$$
 p(x_{t+1} \mid x_{t-n+1}, \dots, x_t)
-]
+$$
 
 This answers:
 
@@ -53,9 +53,9 @@ For each position `t`:
 
 Formally:
 
-[
+$$
 \text{logits}*t = W \cdot [e(x*{t-n+1}); \dots; e(x_t)]
-]
+$$
 
 where:
 
@@ -196,9 +196,9 @@ This directly motivates the next step:
 
 This project ultimately aims to explore **intent-aware language models**, where generation is conditioned on a persistent latent plan:
 
-[
+$$
 p(x_t \mid x_{<t}, z_{\text{intent}})
-]
+$$
 
 Understanding *why* n-gram models fail is a prerequisite for designing better inductive biases around planning and control.
 

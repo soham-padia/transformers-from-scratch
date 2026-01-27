@@ -37,6 +37,40 @@ class VanillaRNN(torch.nn.Module):
         logits = torch.cat(logits_seq, dim=1)  # (B,T,V
         return logits
     
+    @torch.no_grad()
+    def generate(self, idx, max_new_tokens: int, temperature: float = 1.0, top_k: int | None = None):
+        # idx is (B,T) array of indices in the current context
+        was_training = self.training
+        self.eval()
+        B, T = idx.shape
+        h = torch.zeros(B, self.hidden_dim, device=idx.device)  # initial hidden state
+
+        # Process the existing context to update hidden state
+        x = self.token_embedding_table(idx)  # (B,T,C)
+        for t in range(T):
+            x_t = x[:, t, :]  # (B,C)
+            h = torch.tanh(self.W_xh(x_t) + self.W_hh(h))  # (B,H)
+
+        for _ in range(max_new_tokens):
+            logits_t = self.W_hy(h)  # (B,V)
+
+            logits_t = logits_t / max(temperature,1e-8)  # temperature of 1.0
+
+            if top_k is not None:
+                v, _ = torch.topk(logits_t, top_k)
+                logits_t[logits_t < v[:, [-1]]] = -float('Inf')
+
+            probs = F.softmax(logits_t, dim=-1)  # (B,V)
+            next_token = torch.multinomial(probs, num_samples=1)  # (B,1)
+            idx = torch.cat((idx, next_token), dim=1)  # append to
+
+            x_next = self.token_embedding_table(next_token.squeeze(1))  # (B,C)
+            h = torch.tanh(self.W_xh(x_next) + self.W_hh(h))  # update hidden state
+
+        if was_training:
+            self.train()
+        return idx
+    
 
 
 # print parameter count
@@ -63,7 +97,7 @@ def estimate_loss(model, eval_iters=20):
     return output
 
 # check shapes
-if __name__ == "__main__":
+def main():
     model = VanillaRNN(vocab_size, embedding_dim, hidden_dim).to(device)
     xb, yb = get_batch('train')
     logits = model(xb)
@@ -93,7 +127,23 @@ if __name__ == "__main__":
 
         optimizer.zero_grad()
         loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
+
+    torch.save(model.state_dict(), "rnn_lm.pth")
+    print("Model saved to rnn_lm.pth")
+
+    prompt = "Anarchism is "
+    context = torch.tensor([encode(prompt)], dtype=torch.long, device=device)
+    generated_idx = model.generate(context, max_new_tokens=100, temperature=0.8, top_k=10)
+    generated_text = decode(generated_idx[0].tolist())
+    print("\n--- sample ---")
+    print(generated_text)
+    print("--------------")
+
+if __name__ == "__main__":
+    main()
+
     
 
 

@@ -49,9 +49,9 @@ This guarantees fair comparisons between models.
 
 The Bigram LM models:
 
-\[
+$$
 p(x_{t+1} \mid x_t)
-\]
+$$
 
 Implementation:
 
@@ -164,9 +164,9 @@ This behavior is **expected** and demonstrates the core limitation of bigram mod
 
 This project is a foundation for exploring **intent-aware language models**, where generation is conditioned not only on past tokens but on a persistent latent plan:
 
-\[
+$$
 p(x_t \mid x_{<t}, z_{\text{intent}})
-\]
+$$
 
 Understanding why bigram and n-gram models fail is a necessary step toward designing better inductive biases.
 
