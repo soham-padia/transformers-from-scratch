@@ -3,12 +3,13 @@
 This repository documents a step-by-step reconstruction of language models,
 built entirely from first principles:
 
-**Bigram → N-gram → RNN → Transformer → Intent-aware models**
+**Bigram → N-gram → RNN → Transformer → (next) Intent-aware models**
 
-The goal is **deep understanding**, not benchmarks or scale.
+The goal is **deep understanding**, not benchmarks, scale, or production readiness.
 
 Every architectural change is implemented manually and evaluated under a
-shared training pipeline to isolate *what each design decision actually buys you*.
+shared training pipeline to isolate *what each design decision actually buys you* —
+especially its **failure modes**.
 
 ---
 
@@ -17,12 +18,12 @@ shared training pipeline to isolate *what each design decision actually buys you
 - Character-level modeling (no tokenizers)
 - No high-level model abstractions (`nn.Transformer`, HuggingFace, etc.)
 - Same dataset, batching, loss, and optimizer for all models
-- Emphasis on **failure modes**, not just success cases
-- Learning by **building, breaking, and observing behavior**
+- Emphasis on *behavioral differences*, not just loss curves
+- Learning by **building, breaking, and observing drift**
 
 This project is intended as preparation for research into
 **intent-aware language models**, where generation is shaped by an explicit,
-persistent latent plan.
+persistent latent plan rather than implicit token momentum.
 
 ---
 
@@ -44,9 +45,9 @@ persistent latent plan.
   Compressed sequential memory via recurrence  
   👉 [`README_M2.md`](README_M2.md)
 
-- **M3 — Transformer (from scratch)** *(planned)*  
-  Causal self-attention, explicit access to all past tokens  
-  👉 `README_M3.md`
+- **M3 — Transformer (from scratch)**  
+  Explicit memory retrieval via causal self-attention  
+  👉 [`README_M3.md`](README_M3.md)
 
 ---
 
@@ -64,25 +65,96 @@ persistent latent plan.
 
 - Framework: PyTorch
 - Device: Apple Silicon (MPS)
-- Training: single-GPU equivalent, no distributed tricks
+- Training: single-device, no distributed tricks
 - Reproducible train/val splits
+
+---
+
+## Architectural Progression & Results
+
+All models are trained under the *same pipeline*.  
+Only the **model architecture** changes.
+
+### Comparison Summary
+
+| Model              | Memory Mechanism        | Val Loss (≈) | Notes |
+|--------------------|-------------------------|--------------|------|
+| Bigram             | None                    | ~2.58        | Local statistics only |
+| Neural n-gram (8)  | Fixed window            | ~2.33        | Hard cutoff |
+| RNN                | Compressed hidden state | ~1.83        | Drift, forgetting |
+| Transformer (M3)   | Explicit retrieval      | ~1.92        | Shallow retrieval |
+| Transformer (M3.1) | Multi-head + depth      | ↓ further    | Scales better |
+
+---
+
+## Core Takeaways So Far
+
+1. **Attention replaces state compression with explicit memory**  
+   Past information is preserved and selectively retrieved, not overwritten.
+
+2. **Causality is enforced structurally, not temporally**  
+   Transformers require explicit masking to prevent future leakage.
+
+3. **Multi-head attention enables parallel notions of relevance**  
+   Different heads attend to different structural aspects of the past.
+
+4. **Depth enables repeated retrieval and refinement**  
+   Stacked blocks allow iterative reasoning over memory.
+
+5. **Transformers drift less than RNNs — but still drift**  
+   Retrieval helps, but planning remains implicit and unstable.
+
+These observations are not theoretical — they are directly visible in
+training dynamics and generated text.
 
 ---
 
 ## Why This Matters
 
-Modern language models exhibit planning, coherence, and apparent intent —
-yet these properties emerge from surprisingly simple primitives.
+Modern language models exhibit:
+- coherence
+- topic persistence
+- apparent planning
 
-By reconstructing the entire stack from scratch, this project aims to answer:
+Yet these behaviors emerge from architectures that **recompute relevance at every step**
+and lack any persistent goal representation.
 
-> Which architectural changes actually enable which behaviors?
+By reconstructing the stack from scratch, this project clarifies:
 
-This understanding is a prerequisite for designing **intent-conditioned models**:
+> Which architectural changes actually enable which behaviors —  
+> and which problems they *do not* solve.
 
-$$
-p(x_t \mid x_{<t}, z_{\text{intent}})
-$$
+---
+
+## Looking Ahead: Beyond Token-Driven Retrieval
+
+Even in multi-head, multi-layer Transformers:
+
+- Retrieval is recomputed every timestep
+- No persistent goal or plan exists
+- Long-horizon consistency remains fragile
+
+This motivates the next research direction:
+
+\[
+p(x_t \mid x_{<t}) \;\rightarrow\; p(x_t \mid x_{<t}, z_{\text{intent}})
+\]
+
+Where `z_intent` is a **persistent, causal retrieval bias** —
+not a compressed hidden state.
+
+---
+
+## Next Stage
+
+**M4 (planned): Intent-Aware Transformers**
+
+- Intent tokens or low-dimensional latent plans
+- Query shaping instead of state replacement
+- Capacity constraints to *force* intent usage
+- Evaluation via long-horizon consistency and drift reduction
+
+M3 establishes the necessary baseline to explore this responsibly.
 
 ---
 
